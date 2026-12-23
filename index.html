@@ -76,7 +76,11 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
 .opts button[disabled]{opacity:.45}
 .opts button.ok{opacity:1;outline:4px solid var(--on);outline-offset:2px}
 .sl.quiz .qtxt{margin-bottom:4cqw}
+.sl.quiz{overflow-y:auto;overscroll-behavior:contain}
 .sl.quiz .res{flex:none}
+.sl.quiz.done .qtxt{margin-top:0;font-size:max(16px,4.6cqw)}
+.sl.quiz.done .res{max-height:none;overflow:visible}
+.sl.quiz.done .opts button{min-height:40px;padding:1.8cqw 3.5cqw}
 .qbt button.ok{opacity:1;outline:4px solid var(--on);outline-offset:3px}
 .res{margin-top:4cqw;font-size:max(14.5px,4cqw);line-height:1.4;background:color-mix(in srgb,var(--on) 14%,transparent);border-radius:14px;padding:3.5cqw 4cqw;max-height:42%;overflow-y:auto}
 .res b.v{display:block;font:900 max(20px,6cqw)/1.1 Archivo,sans-serif;margin-bottom:1.5cqw}
@@ -171,6 +175,7 @@ const CATS = D.cats, ALL = D.posts;
 const HANDLE = {erro:'meus.erros', lei:'lei.seca.diaria', decore:'decoreba', juris:'', card:'caderno.de.revisao', lembrete:'agenda.de.estudo'};
 const GLYPH = {erro:'✕', lei:'§', decore:'#', juris:'Inf', card:'?', lembrete:'↻'};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const showRes = (sl, res) => { sl.classList.add('done'); requestAnimationFrame(() => { if (sl.scrollHeight > sl.clientHeight) sl.scrollTo({top: res.offsetTop - 12, behavior: 'smooth'}); }); };
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 const pad = n => String(n).padStart(2, '0');
 const now = new Date();
@@ -407,13 +412,13 @@ document.addEventListener('click', e => {
     const sl = t.closest('.sl'), ok = t.dataset.opt === t.dataset.ans, res = sl.querySelector('.res');
     sl.querySelectorAll('[data-opt]').forEach(b => { b.disabled = true; if (b.dataset.opt === b.dataset.ans) b.classList.add('ok'); });
     res.innerHTML = `<b class="v">${ok ? 'Acertou!' : 'Errou.'}</b>${md(res.dataset.exp)}`;
-    res.hidden = false; return;
+    res.hidden = false; showRes(sl, res); return;
   }
   if (t.dataset.quiz) {
     const sl = t.closest('.sl'), ok = t.dataset.quiz === t.dataset.ans, res = sl.querySelector('.res');
     sl.querySelectorAll('[data-quiz]').forEach(b => { b.disabled = true; if (b.dataset.quiz === b.dataset.ans) b.classList.add('ok'); });
     res.innerHTML = `<b class="v">${ok ? 'Acertou!' : 'Errou.'} Gabarito: ${t.dataset.ans === 'C' ? 'certo' : 'errado'}</b>${md(res.dataset.exp)}`;
-    res.hidden = false; return;
+    res.hidden = false; showRes(sl, res); return;
   }
   if (t.hasAttribute('data-rev')) { const a = t.nextElementSibling, o = a.classList.toggle('on'); t.textContent = o ? 'Esconder resposta' : 'Ver resposta'; t.setAttribute('aria-expanded', o); }
 });
