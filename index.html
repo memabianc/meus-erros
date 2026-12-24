@@ -148,6 +148,28 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
 .upd{color:var(--mute);font-size:13px;padding:20px 16px}
 .ra p{margin:3cqw 0 0}
 .post.gone{display:none}
+.act [data-com]{position:relative}
+.cnum{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--hot);color:#fff;font:700 11px/17px Inter,sans-serif;text-align:center}
+#csheet{position:fixed;inset:0;z-index:20}
+.cbg{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.cpan{position:absolute;left:50%;bottom:0;translate:-50% 0;width:min(560px,100%);max-height:88svh;overflow-y:auto;background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.25)}
+.chd{display:flex;align-items:center;justify-content:space-between;font:800 19px/1.2 Archivo,sans-serif}
+.chd button{width:44px;height:44px;border-radius:50%;font-size:18px;color:var(--mute)}
+.csub{margin:2px 0 10px;color:var(--mute);font-size:14px;line-height:1.35}
+.cit{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:15px;line-height:1.4}
+.cit small{display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--mute);font-size:12.5px;margin-bottom:4px}
+.cit .ac{font-weight:700;color:var(--ink)}
+.cit .stt{border-radius:99px;padding:1px 8px;font-weight:700;background:var(--soft);color:var(--softink)}
+.cit .stt.feito{background:#cfeccc;color:#173d14}.cit .stt.pergunta{background:#fbf0b8;color:#3b3100}.cit .stt.nao{background:#f5c9c9;color:#4a1216}
+.cit .resp{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:14px}
+.cit .resp b{font-weight:700}
+.cchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 8px}
+.cchips button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:14.5px}
+.cchips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#ctxt{width:100%;box-sizing:border-box;font:16px/1.4 Inter,sans-serif;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
+.cft{display:flex;align-items:center;gap:12px;margin-top:10px}
+#cst{flex:1;color:var(--mute);font-size:13px;line-height:1.35}
+#csend{min-height:44px;padding:0 20px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));translate:-50% 0;z-index:9;width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:12px;padding:12px 14px 12px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14.5px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #toast span{flex:1}
 #toast button{min-height:40px;padding:0 12px;font-weight:700;color:var(--hot)}
@@ -175,6 +197,14 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
     <section id="vFeed"><div id="due"></div>
     <div id="feed"></div>
     <div id="sent"></div></section>
+    <div id="csheet" hidden><div class="cbg" data-cclose></div><div class="cpan" role="dialog" aria-modal="true" aria-labelledby="ctit">
+      <div class="chd"><b id="ctit">Comentários</b><button data-cclose aria-label="Fechar">✕</button></div>
+      <p class="csub" id="ctema"></p>
+      <div id="clist"></div>
+      <div class="cchips" role="group" aria-label="Tipo de pedido"><button data-ac="Remover">Remover</button><button data-ac="Corrigir">Corrigir</button><button data-ac="Reescrever">Reescrever</button><button data-ac="Outro" aria-pressed="true">Outro</button></div>
+      <textarea id="ctxt" rows="3" placeholder="O que você quer mudar neste post?"></textarea>
+      <div class="cft"><span id="cst"></span><button id="csend">Enviar</button></div>
+    </div></div>
     <div id="toast" role="status" hidden><span></span><button id="undo">Desfazer</button></div>
     <section id="vCad" hidden><div class="cadtop"><h2>Caderno de revisão</h2><p id="cadn"></p><input id="q" type="search" placeholder="Buscar: definição, princípio, natureza jurídica..." autocomplete="off"></div><div id="cadlist"></div><p class="upd" id="upd"></p></section>
   </main>
@@ -219,6 +249,11 @@ const inDays = id => -diff(S(id).due);
 const voltaTxt = id => { const n = inDays(id); return n <= 0 ? 'Revisão de hoje' : n === 1 ? 'Volta amanhã' : `Volta em ${n} dias (${br(S(id).due).slice(0,5)})`; };
 let db = null;
 
+const COMK = 'feedErros.com';
+let coms = (() => { try { return JSON.parse(localStorage.getItem(COMK)) || []; } catch (e) { return []; } })();
+const comSave = () => { try { localStorage.setItem(COMK, JSON.stringify(coms)); } catch (e) {} };
+const comOpen = c => c.status !== 'feito' && c.status !== 'nao';
+const comCount = id => coms.filter(c => c.post === id && comOpen(c)).length;
 const ICON = {
   heart: '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 15.9 12 20.5 12 20.5z"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.2A8.5 8.5 0 1 1 20.5 11.5z"/></svg>',
@@ -262,7 +297,7 @@ function post(p, uid) {
   <div class="cw"><div class="car" tabindex="0" aria-label="Carrossel: ${esc(p.tema)}">${p.slides.map((s,k) => slide(p, s, k, uid)).join('')}</div>
   ${n > 1 ? `<span class="count">1/${n}</span><button class="nav p" data-go="-1" aria-label="Anterior">‹</button><button class="nav n" data-go="1" aria-label="Próximo">›</button>` : ''}${ICON.big}</div>
   <div class="dots">${n > 1 ? p.slides.map((_,k) => `<i${k ? '' : ' class="on"'}></i>`).join('') : ''}</div>
-  <div class="act"><button data-like aria-pressed="${!!away(p.id)}" aria-label="Já sei: tirar do feed e agendar revisão">${ICON.heart}</button><button data-more aria-label="Ver legenda">${ICON.chat}</button><span class="sp"></span><button data-save aria-pressed="${saved.has(p.id)}" aria-label="Salvar">${ICON.save}</button></div>
+  <div class="act"><button data-like aria-pressed="${!!away(p.id)}" aria-label="Já sei: tirar do feed e agendar revisão">${ICON.heart}</button><button data-com aria-label="Comentar ou pedir alteração neste post">${ICON.chat}<b class="cnum"${comCount(p.id) ? '' : ' hidden'}>${comCount(p.id)}</b></button><span class="sp"></span><button data-save aria-pressed="${saved.has(p.id)}" aria-label="Salvar">${ICON.save}</button></div>
   <div class="liked"${away(p.id) ? '' : ' hidden'}>${away(p.id) ? esc(voltaTxt(p.id)) : ''}</div>
   <div class="cap2"><div class="t"><b>${handle(p)}</b> ${md(p.legenda)}</div><button data-more>mais</button></div>
   ${src}
@@ -406,6 +441,8 @@ function applyRemote(m) {
   try {
     db = await window.claude?.use?.('db');
     if (!db) return;
+    try { db.collection('coment').onSnapshot(snap => { snap.docs.forEach(d => comMerge(d.id, d.data())); comSave(); comRefresh(); }, () => {}); } catch (e) {}
+    comSync();
     const qs = db.collection('srs');
     qs.onSnapshot(snap => {
       const m = {}; snap.docs.forEach(d => { const v = d.data(); if (v && v.id && v.due) m[v.id] = {lv: v.lv | 0, due: v.due, at: v.at || ''}; });
@@ -416,6 +453,68 @@ function applyRemote(m) {
     }, () => {});
   } catch (e) {}
 })();
+/* ---------- comentários: pedidos de alteração lidos 1 vez ao dia ---------- */
+const STT = {fila: 'Guardado no aparelho', enviado: 'Enviado', feito: 'Feito', pergunta: 'Tenho uma dúvida', nao: 'Não alterado'};
+let comPost = null, comAc = 'Outro', comBusy = false;
+const planilha = () => { try { const c = JSON.parse(localStorage.getItem('painel.con')); return c && c.url && c.k ? c : null; } catch (e) { return null; } };
+function comMerge(id, v) {
+  const c = coms.find(x => x.id === id); if (!c || !v) return;
+  if (v.status && v.status !== 'enviado') { c.status = v.status; c.resposta = v.resposta || ''; }
+  else if (c.status === 'fila') c.status = 'enviado';
+}
+function comRefresh() {
+  document.querySelectorAll('.post').forEach(a => { const n = comCount(a.dataset.id), b = a.querySelector('.cnum'); if (b) { b.textContent = n; b.hidden = !n; } });
+  if (comPost) comList();
+}
+async function comSync() {
+  if (comBusy) return; comBusy = true;
+  try {
+    if (db) {
+      for (const c of coms.filter(x => x.status === 'fila')) { await db.doc('coment/' + c.id).set(Object.assign({}, c, {status: 'enviado'})); c.status = 'enviado'; }
+      comSave();
+    } else {
+      const con = planilha(); if (!con) { comBusy = false; comStatus(); return; }
+      const ops = coms.filter(x => x.status === 'fila').map(c => ({aba: 'Config', tipo: 'salvar', linha: {chave: 'feedcom:' + c.id, valor: JSON.stringify(Object.assign({}, c, {status: 'enviado'})), atualizado: c.criado}}));
+      const r = await fetch(con.url, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({k: con.k, ops}), redirect: 'follow'});
+      const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'erro');
+      coms.filter(x => x.status === 'fila').forEach(c => c.status = 'enviado');
+      (j.dados && j.dados.Config || []).forEach(row => { if (String(row.chave).startsWith('feedcom:')) { try { comMerge(String(row.chave).slice(8), JSON.parse(row.valor)); } catch (e) {} } });
+      comSave();
+    }
+  } catch (e) {}
+  comBusy = false; comRefresh(); comStatus();
+}
+function comStatus() {
+  const el = document.getElementById('cst'); if (!el) return;
+  const fila = coms.filter(x => x.status === 'fila').length;
+  el.textContent = fila ? (db || planilha() ? (navigator.onLine === false ? `${fila} guardado${fila > 1 ? 's' : ''} no aparelho. Envio quando voltar a internet.` : 'Enviando...') : `${fila} guardado${fila > 1 ? 's' : ''} no aparelho. Para enviar, ligue o Painel de estudos à planilha neste celular (Ajustes).`) : 'Eu leio os comentários todo dia de manhã e faço as alterações.';
+}
+function comList() {
+  const ls = coms.filter(c => c.post === comPost.id).sort((a, b) => b.criado.localeCompare(a.criado));
+  document.getElementById('clist').innerHTML = ls.map(c => `<div class="cit"><small><span class="ac">${esc(c.acao)}</span><span class="stt ${c.status}">${STT[c.status] || c.status}</span><span>${br(c.criado.slice(0, 10))}</span></small>${esc(c.texto)}${c.resposta ? `<div class="resp"><b>Resposta:</b> ${md(c.resposta)}</div>` : ''}</div>`).join('');
+}
+function comAbrir(id) {
+  const p = ALL.find(x => x.id === id); if (!p) return;
+  comPost = p; document.getElementById('ctema').textContent = p.tema;
+  comList(); comStatus(); document.getElementById('csheet').hidden = false; document.body.style.overflow = 'hidden';
+  setTimeout(() => document.getElementById('ctxt').focus(), 50); comSync();
+}
+function comFechar() { document.getElementById('csheet').hidden = true; document.body.style.overflow = ''; comPost = null; }
+document.getElementById('csend').addEventListener('click', () => {
+  const tx = document.getElementById('ctxt'), texto = tx.value.trim();
+  if (!texto && comAc === 'Outro') { tx.focus(); return; }
+  const agora = new Date().toISOString();
+  coms.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), post: comPost.id, tema: comPost.tema, kind: comPost.kind, acao: comAc, texto: texto || comAc, criado: agora, status: 'fila', resposta: ''});
+  comSave(); tx.value = ''; comList(); comRefresh(); comStatus(); comSync();
+});
+document.getElementById('csheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-cclose],[data-ac]'); if (!b) return;
+  if (b.hasAttribute('data-cclose')) { comFechar(); return; }
+  comAc = b.dataset.ac; document.querySelectorAll('.cchips button').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && comPost) comFechar(); });
+addEventListener('online', comSync);
+setTimeout(comSync, 2500);
 function goTo(car, dir) { const w = car.clientWidth; car.scrollBy({left: dir * w, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); }
 
 document.addEventListener('click', e => {
@@ -426,6 +525,7 @@ document.addEventListener('click', e => {
   if (t.id === 'undo') { if (undoFn) undoFn(); undoFn = null; toastEl.hidden = true; return; }
   if (t.hasAttribute('data-like')) { const id = art.dataset.id, was = away(id); setLike(id); if (!was && away(id)) burst(art); return; }
   if (t.hasAttribute('data-save')) { const id = art.dataset.id, on = !saved.has(id); on ? saved.add(id) : saved.delete(id); persist(); document.querySelectorAll(`.post[data-id="${id}"] [data-save]`).forEach(b => b.setAttribute('aria-pressed', on)); return; }
+  if (t.hasAttribute('data-com')) { comAbrir(art.dataset.id); return; }
   if (t.hasAttribute('data-more')) { const c = art.querySelector('.cap2'); const o = c.classList.toggle('open'); c.querySelector('button').textContent = o ? 'menos' : 'mais'; return; }
   if (t.dataset.go) { goTo(art.querySelector('.car'), +t.dataset.go); return; }
   if (t.dataset.opt) {
