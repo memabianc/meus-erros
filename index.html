@@ -120,6 +120,17 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
 .tabs button{min-height:36px;padding:0 14px;border-radius:99px;font-weight:600;font-size:15px;color:var(--mute)}
 .tabs button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .cadtop{padding:0 16px 8px}
+#cadsel,#selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:14px;color:var(--mute)}
+#selbar{margin:8px 16px 4px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--softink)}
+#cadsel span,#selbar span{flex:1;min-width:60%}
+#cadsel button,#selbar button{border:0;border-radius:99px;padding:8px 14px;font:700 14px Inter,sans-serif;background:var(--ink);color:var(--bg);cursor:pointer;min-height:40px}
+#cadsel button[data-selclr]{background:var(--line);color:var(--ink)}
+.ck{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--mute);background:transparent;cursor:pointer;padding:0;position:relative}
+.ck[data-st=yes]{background:var(--hot);border-color:var(--hot)}
+.ck[data-st=yes]::after{content:'';position:absolute;left:7px;top:2px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;rotate:45deg}
+.ck[data-st=part]::after{content:'';position:absolute;left:4px;right:4px;top:10px;height:3px;border-radius:2px;background:var(--hot)}
+.it>summary{display:flex;gap:12px;align-items:flex-start}
+.itt{flex:1;min-width:0}
 .cadtop h2{font:800 32px/1.05 Archivo,sans-serif;margin:4px 0 4px}
 .cadtop p{margin:0 0 12px;color:var(--mute);font-size:14px}
 #q{width:100%;font-size:16px;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
@@ -194,7 +205,7 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
 <nav class="stories" id="stories" aria-label="Filtrar por assunto"></nav>
 <div class="wrap">
   <main>
-    <section id="vFeed"><div id="due"></div>
+    <section id="vFeed"><div id="selbar" hidden></div><div id="due"></div>
     <div id="feed"></div>
     <div id="sent"></div></section>
     <div id="csheet" hidden><div class="cbg" data-cclose></div><div class="cpan" role="dialog" aria-modal="true" aria-labelledby="ctit">
@@ -206,7 +217,7 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
       <div class="cft"><span id="cst"></span><button id="csend">Enviar</button></div>
     </div></div>
     <div id="toast" role="status" hidden><span></span><button id="undo">Desfazer</button></div>
-    <section id="vCad" hidden><div class="cadtop"><h2>Caderno de revisão</h2><p id="cadn"></p><input id="q" type="search" placeholder="Buscar: definição, princípio, natureza jurídica..." autocomplete="off"></div><div id="cadlist"></div><p class="upd" id="upd"></p></section>
+    <section id="vCad" hidden><div class="cadtop"><h2>Caderno de revisão</h2><p id="cadn"></p><input id="q" type="search" placeholder="Buscar: definição, princípio, natureza jurídica..." autocomplete="off"><div id="cadsel"></div></div><div id="cadlist"></div><p class="upd" id="upd"></p></section>
   </main>
   <aside id="side"></aside>
 </div>
@@ -314,8 +325,17 @@ function post(p, uid) {
 
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let filter = 'all', round = 0, lastId = '';
-const pool = () => filter === 'agenda' ? ALL.filter(p => away(p.id)).sort((a, b) => S(a.id).due.localeCompare(S(b.id).due)) : ALL.filter(p => !p.cad && !away(p.id) && !(p.lib > today && (filter === 'all' || filter === 'new')) && (filter === 'all' ? true : filter === 'saved' ? saved.has(p.id) : filter === 'new' ? p.kind !== 'lembrete' : filter === 'conceito' ? !!p.conc : KINDF.includes(filter) ? (filter === 'decore' ? (p.kind === 'decore' || !!p.deco) : filter === 'card' ? (p.kind === 'card' && !p.deco) : p.kind === filter) : p.tag === filter)).sort((a, b) => filter === 'new' ? (b.incl || b.data).localeCompare(a.incl || a.data) || (ALL.indexOf(b) - ALL.indexOf(a)) : 0);
+const pool = () => selAct() && filter !== 'agenda' ? selPool() : filter === 'agenda' ? ALL.filter(p => away(p.id)).sort((a, b) => S(a.id).due.localeCompare(S(b.id).due)) : ALL.filter(p => !p.cad && !away(p.id) && !(p.lib > today && (filter === 'all' || filter === 'new')) && (filter === 'all' ? true : filter === 'saved' ? saved.has(p.id) : filter === 'new' ? p.kind !== 'lembrete' : filter === 'conceito' ? !!p.conc : KINDF.includes(filter) ? (filter === 'decore' ? (p.kind === 'decore' || !!p.deco) : filter === 'card' ? (p.kind === 'card' && !p.deco) : p.kind === filter) : p.tag === filter)).sort((a, b) => filter === 'new' ? (b.incl || b.data).localeCompare(a.incl || a.data) || (ALL.indexOf(b) - ALL.indexOf(a)) : 0);
 const KINDF = ['erro', 'lei', 'decore', 'card'];
+/* Seleção do Caderno (pedido de Amanda em 30/12/2026): ela marca disciplinas, assuntos ou cards e o feed mostra só os marcados. */
+const SELK = 'feedErros.sel';
+let sel = new Set(), selOn = false;
+try { const o = JSON.parse(localStorage.getItem(SELK) || '{}'); sel = new Set(o.ids || []); selOn = !!o.on; } catch (e) {}
+const selSave = () => { try { localStorage.setItem(SELK, JSON.stringify({ids: [...sel], on: selOn})); } catch (e) {} };
+const selAct = () => selOn && sel.size > 0;
+const LEIF = {};
+const feedReady = p => { if (!p.cad) return p; if (LEIF[p.id]) return LEIF[p.id]; const nome = p.tema.split(':')[0]; return (LEIF[p.id] = Object.assign({}, p, {slides: [{t: 'capa', kick: 'Lei seca · ' + (p.ass || p.disc), big: nome, small: 'Lembra o texto? Arraste para conferir.'}, {t: 'reveal', h: 'Lei seca', q: nome, a: p.slides[1].a, items: []}], legenda: '**' + nome + '**'})); };
+const selPool = () => ALL.map(feedReady).filter(p => sel.has(p.id) && !(away(p.id) && S(p.id).at === today) && (filter === 'all' || filter === 'new' ? true : filter === 'saved' ? saved.has(p.id) : filter === 'conceito' ? !!p.conc : filter === 'decore' ? !!p.deco : filter === 'card' ? !p.deco : false));
 
 function orderRound(list) {
   const b = {juris: [], erro: [], lei: [], decore: [], card: [], lembrete: []};
@@ -343,7 +363,13 @@ function appendRound() {
   lastId = ord[ord.length - 1].id; round++;
   return true;
 }
-function reset() { feed.innerHTML = ''; round = 0; lastId = ''; appendRound(); window.scrollTo({top: 0}); }
+function selBar() {
+  const b = document.getElementById('selbar'); if (!b) return;
+  b.hidden = !selAct();
+  if (selAct()) b.innerHTML = `<span>Mostrando só os <b>${sel.size}</b> cards que você marcou no Caderno.</span><button data-selall>Ver tudo</button>`;
+}
+document.getElementById('selbar').addEventListener('click', e => { if (e.target.closest('[data-selall]')) { selOn = false; selSave(); selBar(); reset(); } });
+function reset() { selBar(); feed.innerHTML = ''; round = 0; lastId = ''; appendRound(); window.scrollTo({top: 0}); }
 
 const stories = [{k: 'all', n: 'Tudo', l: 'Tudo', c: 'var(--ink)', on: 'var(--bg)'}, {k: 'new', n: 'Novos', l: 'Novos', c: 'var(--soft)', on: 'var(--softink)'},
   {k: 'erro', n: 'Meus erros', l: '✕', c: CATS.etica.cor, on: CATS.etica.on}, {k: 'card', n: 'Revisão', l: 'Rev', c: CATS.rev.cor, on: CATS.rev.on},
@@ -369,29 +395,40 @@ const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase
 function drawCad() {
   const q = norm(document.getElementById('q').value.trim());
   const list = cards.filter(p => !q || norm([p.tema, p.legenda, p.disc, p.ass, p.tipo, p.fonte, p.cad ? p.slides[1].a.replace(/\*\*/g, '') : p.slides.slice(2).map(x => x.p || '').join(' ')].join(' ')).includes(q));
-  document.getElementById('cadn').textContent = `${cards.length} itens. Toque para ver a resposta. Os cards também aparecem no feed e, quando chega muita coisa de uma vez, entram aos poucos. Os artigos em "lei seca" ficam só aqui, para consulta.`;
+  document.getElementById('cadn').textContent = `${cards.length} itens. Toque para ver a resposta. Os cards também aparecem no feed e, quando chega muita coisa de uma vez, entram aos poucos. Os artigos em "lei seca" ficam só aqui, a não ser que você os marque para o feed.`;
   const groups = {};
   list.forEach(p => (groups[p.disc] = groups[p.disc] || []).push(p));
   const op = q ? ' open' : '';
+  const ck = (ids, extra) => { const n = ids.filter(i => sel.has(i)).length; const st = n === 0 ? 'no' : n === ids.length ? 'yes' : 'part'; return `<button class="ck" data-ck="${ids.join(',')}" data-st="${st}" aria-label="Marcar para o feed" aria-pressed="${st === 'yes'}"></button>`; };
   const item = p => {
     const s = p.slides[1];
-    return `<details class="it"><summary><small>${esc(p.tipo)}</small>${esc(p.tema)}</summary><div class="ans">${s.items && s.items.length ? `<ol>${s.items.map(i => `<li>${md(i)}</li>`).join('')}</ol>` : ''}${(s.a || s.exp) ? `<p>${md(s.a || s.exp)}</p>` : ''}${p.slides.slice(2).map(x => x.p ? `<p><b>${esc(x.h)}</b><br>${md(x.p)}</p>` : '').join('')}<em>${esc(p.fonte)}${p.origem === 'sugestão' ? ' · sugestão' : ''} · ${br(p.data)}</em></div></details>`;
+    return `<details class="it"><summary>${ck([p.id])}<span class="itt"><small>${esc(p.tipo)}</small>${esc(p.tema)}</span></summary><div class="ans">${s.items && s.items.length ? `<ol>${s.items.map(i => `<li>${md(i)}</li>`).join('')}</ol>` : ''}${(s.a || s.exp) ? `<p>${md(s.a || s.exp)}</p>` : ''}${p.slides.slice(2).map(x => x.p ? `<p><b>${esc(x.h)}</b><br>${md(x.p)}</p>` : '').join('')}<em>${esc(p.fonte)}${p.origem === 'sugestão' ? ' · sugestão' : ''} · ${br(p.data)}</em></div></details>`;
   };
   const html = Object.keys(groups).sort().map(d => {
     const g = groups[d], sub = {}, solto = [];
     g.forEach(p => p.ass ? (sub[p.ass] = sub[p.ass] || []).push(p) : solto.push(p));
-    const inner = Object.keys(sub).sort((x, y) => { const k = s => s.replace(/(\d)\.(?=\d{3})/g, '$1'); return k(x).localeCompare(k(y), 'pt', {numeric: true}); }).map(a => `<details class="sg"${op}><summary>${esc(a)} <span>${sub[a].length}</span></summary>${sub[a].map(item).join('')}</details>`).join('') + solto.map(item).join('');
-    return `<details class="dg"${op}><summary><b>${esc(d)}</b> <span>${g.length}</span></summary><div class="dgin">${inner}</div></details>`;
+    const inner = Object.keys(sub).sort((x, y) => { const k = s => s.replace(/(\d)\.(?=\d{3})/g, '$1'); return k(x).localeCompare(k(y), 'pt', {numeric: true}); }).map(a => `<details class="sg"${op}><summary>${ck(sub[a].map(p => p.id))}${esc(a)} <span>${sub[a].length}</span></summary>${sub[a].map(item).join('')}</details>`).join('') + solto.map(item).join('');
+    return `<details class="dg"${op}><summary>${ck(g.map(p => p.id))}<b>${esc(d)}</b> <span>${g.length}</span></summary><div class="dgin">${inner}</div></details>`;
   }).join('');
   document.getElementById('cadlist').innerHTML = html || '<div class="empty">Nada encontrado.</div>';
+  const sb = document.getElementById('cadsel');
+  sb.innerHTML = sel.size ? `<span><b>${sel.size}</b> marcados para o feed${selOn ? '' : ' (feed mostrando tudo)'}</span>${selOn ? '' : '<button data-selon>Ver só eles</button>'}<button data-selclr>Limpar</button>` : '<span>Marque o quadradinho de uma disciplina, assunto ou card para ver só eles no feed.</span><button data-selevery>Marcar todos</button>';
 }
 document.getElementById('q').addEventListener('input', drawCad);
+document.getElementById('vCad').addEventListener('click', e => {
+  const c = e.target.closest('[data-ck]');
+  if (c) { e.preventDefault(); e.stopPropagation(); const ids = c.dataset.ck.split(','); const all = ids.every(i => sel.has(i)); ids.forEach(i => all ? sel.delete(i) : sel.add(i)); selOn = sel.size > 0; selSave(); drawCad(); return; }
+  if (e.target.closest('[data-selclr]')) { sel.clear(); selOn = false; selSave(); drawCad(); }
+  else if (e.target.closest('[data-selon]')) { selOn = true; selSave(); drawCad(); }
+  else if (e.target.closest('[data-selevery]')) { cards.forEach(p => sel.add(p.id)); selOn = true; selSave(); drawCad(); }
+});
 function showTab() {
   const cad = location.hash === '#caderno';
   document.getElementById('vCad').hidden = !cad; document.getElementById('vFeed').hidden = cad;
   stEl.hidden = cad;
   document.getElementById('tCad').setAttribute('aria-pressed', cad); document.getElementById('tFeed').setAttribute('aria-pressed', !cad);
-  if (cad) drawCad();
+  if (cad) drawCad(); else if (window.__selSeen !== [...sel].join() + selOn) { if (window.__selSeen !== undefined) reset(); }
+  window.__selSeen = [...sel].join() + selOn;
 }
 addEventListener('hashchange', showTab);
 showTab();
