@@ -1,4 +1,4 @@
-const V = 'feed-6ac6290c46';
+const V = 'feed-b6c2a13ebb';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('feed-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
