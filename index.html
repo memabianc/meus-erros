@@ -128,6 +128,8 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
 #buscabar input{flex:1;min-height:44px;border-radius:99px;border:1px solid var(--line);padding:0 16px;font:500 16px Inter,sans-serif;background:var(--card);color:var(--ink)}
 #buscabar button{min-width:44px;border-radius:99px;background:var(--card);color:var(--ink);font-size:16px}
 #bres{margin:8px 16px 4px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--softink);font-size:14px}
+@keyframes swE{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}@keyframes swD{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+body[data-sw=esq] #vCad{animation:swE .25s ease-out}body[data-sw=dir] #vFeed{animation:swD .25s ease-out}
 #cadsel,#selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:14px;color:var(--mute)}
 #selbar{margin:8px 16px 4px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--softink)}
 #cadsel span,#selbar span{flex:1;min-width:60%}
@@ -480,6 +482,17 @@ function showTab() {
   window.__selSeen = [...sel].join() + selOn;
 }
 addEventListener('hashchange', showTab);
+// Arrastar para o lado troca entre Feed e Caderno (pedido de 31/12/2026). Não vale dentro das páginas do card,
+// dos destaques, de campos de texto ou de área que rola para o lado.
+{ let sx = 0, sy = 0, st = 0, ok = false;
+  const livre = el => { for (; el && el !== document.body; el = el.parentElement) { if (el.matches && el.matches('.car, #stories, input, textarea, #csheet, #ordbar, #buscabar')) return false; if (el.scrollWidth > el.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return false; } return true; };
+  addEventListener('touchstart', e => { if (e.touches.length !== 1) { ok = false; return; } const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); ok = livre(e.target); }, {passive: true});
+  addEventListener('touchend', e => { if (!ok) return; ok = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - st > 700) return;
+    const cad = location.hash === '#caderno';
+    if (dx < 0 && !cad) { document.body.dataset.sw = 'esq'; location.hash = '#caderno'; }
+    else if (dx > 0 && cad) { document.body.dataset.sw = 'dir'; location.hash = ''; }
+    setTimeout(() => delete document.body.dataset.sw, 300); }, {passive: true}); }
 showTab();
 
 reset();
