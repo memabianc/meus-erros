@@ -473,13 +473,17 @@ document.getElementById('vCad').addEventListener('click', e => {
   else if (e.target.closest('[data-selon]')) { selOn = true; selSave(); drawCad(); }
   else if (e.target.closest('[data-selevery]')) { cards.forEach(p => sel.add(p.id)); selOn = true; selSave(); drawCad(); }
 });
+const POS = {feed: 0, cad: 0}; let TAB = null;
 function showTab() {
   const cad = location.hash === '#caderno';
+  if (TAB !== null && TAB !== cad) POS[TAB ? 'cad' : 'feed'] = window.scrollY;
   document.getElementById('vCad').hidden = !cad; document.getElementById('vFeed').hidden = cad;
   stEl.hidden = cad;
   document.getElementById('tCad').setAttribute('aria-pressed', cad); document.getElementById('tFeed').setAttribute('aria-pressed', !cad);
   if (cad) drawCad(); else if (window.__selSeen !== [...sel].join() + selOn) { if (window.__selSeen !== undefined) reset(); }
   window.__selSeen = [...sel].join() + selOn;
+  if (TAB !== null && TAB !== cad) requestAnimationFrame(() => window.scrollTo({top: POS[cad ? 'cad' : 'feed'], behavior: 'instant'}));
+  TAB = cad;
 }
 addEventListener('hashchange', showTab);
 // Arrastar para o lado troca entre Feed e Caderno (pedido de 31/12/2026). Não vale dentro das páginas do card,
