@@ -411,14 +411,23 @@ function drawCad() {
   document.getElementById('cadn').textContent = `${cards.length} itens. Toque para ver a resposta. No feed ficam só os seus erros, as suas dúvidas, os conceitos, a lei seca interativa e os informativos. O resto fica guardado aqui: marque o quadradinho para ele voltar ao feed.`;
   // Matéria uma vez só; dentro, o tipo; dentro do tipo, o assunto (pedido de 30/12/2026). Só agrupamento: ids não mudam.
   const MAT = {'Direito Civil - Parte Geral': 'Direito Civil', 'Direito Civil - Coisas': 'Direito Civil', 'Recursos': 'Processo Civil', 'Litisconsórcio': 'Processo Civil', 'Improbidade': 'Administrativo', 'Ética': 'Humanística', 'Direito Constitucional': 'Constitucional', 'Direito Processual Civil': 'Processo Civil'};
-  const TORD = ['Meus erros', 'Minhas dúvidas', 'Conceitos', 'Revisão', 'Decoreba', 'Lei seca', 'Certo ou errado de lei seca'];
+  const TORD = ['Meus erros', 'Minhas dúvidas', 'Conceitos', 'Revisão', 'Decoreba', 'Lei seca'];
   const grp = p => {
     const [b0, suf] = p.disc.split(': '); const mat = MAT[b0] || b0;
-    const tipo = suf === 'lei seca' ? 'Lei seca' : suf === 'certo ou errado de lei seca' ? 'Certo ou errado de lei seca' : (suf === 'decoreba' || p.deco) ? 'Decoreba' : p.conc ? 'Conceitos' : p.me ? 'Meus erros' : (p.tipo || '').startsWith('Minha dúvida') ? 'Minhas dúvidas' : 'Revisão';
+    if (suf === 'lei seca' || suf === 'certo ou errado de lei seca') return {mat, tipo: 'Lei seca', ass: leiAss(p)};
+    const tipo = (suf === 'decoreba' || p.deco) ? 'Decoreba' : p.conc ? 'Conceitos' : p.me ? 'Meus erros' : (p.tipo || '').startsWith('Minha dúvida') ? 'Minhas dúvidas' : 'Revisão';
     const pre = b0.startsWith('Direito Civil - ') ? b0.slice(16) : (MAT[b0] ? b0 : '');
     const ass = p.ass ? (pre && !p.ass.startsWith(pre) ? pre + ': ' + p.ass : p.ass) : pre;
     return {mat, tipo, ass};
   };
+  // Lei seca: artigos e certo ou errado juntos, por faixa de artigos e em ordem numérica (pedido de 31/12/2026).
+  const artN = s => { const m = /art(?:s)?\.\s*([\d.]+)(?:-([A-Z]))?/.exec(s || ''); return m ? +m[1].replace(/\./g, '') + (m[2] ? (m[2].charCodeAt(0) - 64) / 100 : 0) : 1e9; };
+  const lei = s => { const m = /^(CPC|CF|LIA|Código de Ética|Lei [\d.]+)/.exec(s || ''); return m ? m[1] : ''; };
+  const FAIXAS = [...new Set(cards.filter(p => / lei seca$/.test(p.disc) && p.ass).map(p => p.ass))].map(a => { const m = /^CPC, arts\. ([\d.]+) a ([\d.]+)/.exec(a); return {a, lei: m ? 'CPC' : lei(a.replace('Constituição Federal', 'CF')), de: m ? +m[1].replace(/\./g, '') : 0, ate: m ? +m[2].replace(/\./g, '') : 0}; });
+  const NOME = {CF: 'Constituição Federal', LIA: 'Lei 8.429/92 (improbidade)', 'Código de Ética': 'Código de Ética da Magistratura'};
+  const leiAss = p => { const l = lei(p.tema), n = Math.floor(artN(p.tema));
+    if (l === 'CPC') { const f = FAIXAS.find(f => f.lei === 'CPC' && n >= f.de && n <= f.ate); return f ? f.a : 'CPC, outros artigos'; }
+    const f = FAIXAS.find(f => f.lei && f.lei === l); return f ? (l === 'CF' ? NOME.CF : f.a) : (NOME[l] || l || 'Outros'); };
   const groups = {};
   list.forEach(p => { const g = grp(p); ((groups[g.mat] = groups[g.mat] || {})[g.tipo] = groups[g.mat][g.tipo] || []).push(Object.assign({}, p, {ass: g.ass})); });
   const op = q ? ' open' : '';
@@ -429,6 +438,7 @@ function drawCad() {
   };
   const sortA = (x, y) => { const k = s => s.replace(/(\d)\.(?=\d{3})/g, '$1'); return k(x).localeCompare(k(y), 'pt', {numeric: true}); };
   const subs = g => { const sub = {}, solto = []; g.forEach(p => p.ass ? (sub[p.ass] = sub[p.ass] || []).push(p) : solto.push(p)); const ks = Object.keys(sub);
+    Object.values(sub).forEach(v => v.sort((x, y) => artN(x.tema) - artN(y.tema) || (x.kind === 'lei') - (y.kind === 'lei')));
     if (ks.length === 1 && !solto.length) return sub[ks[0]].map(item).join('');
     return ks.sort(sortA).map(a => `<details class="sg"${op}><summary>${ck(sub[a].map(p => p.id))}${esc(a)} <span>${sub[a].length}</span></summary>${sub[a].map(item).join('')}</details>`).join('') + solto.map(item).join(''); };
   const html = Object.keys(groups).sort((x, y) => x.localeCompare(y, 'pt')).map(d => {
