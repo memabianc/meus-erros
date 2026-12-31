@@ -124,6 +124,10 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
 #ordbar[hidden]{display:none}
 #ordbar button{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font:600 14px Inter,sans-serif;background:transparent;color:var(--ink);cursor:pointer;min-height:36px}
 #ordbar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#buscabar{max-width:1040px;margin:0 auto;display:flex;gap:8px;padding:0 16px 8px}
+#buscabar input{flex:1;min-height:44px;border-radius:99px;border:1px solid var(--line);padding:0 16px;font:500 16px Inter,sans-serif;background:var(--card);color:var(--ink)}
+#buscabar button{min-width:44px;border-radius:99px;background:var(--card);color:var(--ink);font-size:16px}
+#bres{margin:8px 16px 4px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--softink);font-size:14px}
 #cadsel,#selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:14px;color:var(--mute)}
 #selbar{margin:8px 16px 4px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--softink)}
 #cadsel span,#selbar span{flex:1;min-width:60%}
@@ -206,12 +210,13 @@ ol.li li::before{content:counter(n);display:grid;place-items:center;width:max(26
 </head>
 <body>
 <header class="top">
-  <div class="bar"><div class="logo">errei<i>.</i></div><div class="tabs"><button id="tFeed" data-tab="feed" aria-pressed="true">Feed</button><button id="tCad" data-tab="caderno" aria-pressed="false">Caderno</button></div></div>
+  <div class="bar"><div class="logo">errei<i>.</i></div><div class="tabs"><button id="tFeed" data-tab="feed" aria-pressed="true">Feed</button><button id="tCad" data-tab="caderno" aria-pressed="false">Caderno</button><button id="tBusca" aria-label="Buscar cards" aria-pressed="false">&#128269;</button></div></div>
+  <div id="buscabar" hidden><input id="bq" type="search" placeholder="Buscar em todos os cards (palavra, artigo, assunto)" autocomplete="off"><button id="bx" aria-label="Fechar busca">&#10005;</button></div>
 </header>
 <nav class="stories" id="stories" aria-label="Filtrar por assunto"></nav>
 <div class="wrap">
   <main>
-    <section id="vFeed"><div id="selbar" hidden></div><div id="ordbar" role="group" aria-label="Ordem do feed"><span>Ordem:</span><button data-ord="alea">Aleatória</button><button data-ord="nova">Mais novos primeiro</button></div><div id="due"></div>
+    <section id="vFeed"><div id="bres" hidden></div><div id="selbar" hidden></div><div id="ordbar" role="group" aria-label="Ordem do feed"><span>Ordem:</span><button data-ord="alea">Aleatória</button><button data-ord="nova">Mais novos primeiro</button></div><div id="due"></div>
     <div id="feed"></div>
     <div id="sent"></div></section>
     <div id="csheet" hidden><div class="cbg" data-cclose></div><div class="cpan" role="dialog" aria-modal="true" aria-labelledby="ctit">
@@ -335,7 +340,15 @@ const ORDK = 'feedErros.ordem';
 let ordem = 'alea'; try { ordem = localStorage.getItem(ORDK) === 'nova' ? 'nova' : 'alea'; } catch (e) {}
 /* No mesmo dia, os erros dela vêm antes dos cards (30/12/2026: ficavam no fim do dia e ela não achava). */
 const byNew = (a, b) => (b.incl || b.data).localeCompare(a.incl || a.data) || ((b.kind === 'erro') - (a.kind === 'erro')) || (ALL.indexOf(b) - ALL.indexOf(a));
-const pool = () => { const l = pool0(); return selAct() && filter === 'new' ? l.sort(byNew) : l; };
+// Busca (pedido de 31/12/2026): procura em todos os cards, inclusive guardados, curtidos e agendados.
+let SQ = '';
+const nrm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ptxt = p => p.__t || (p.__t = nrm([p.id, p.tema, p.legenda, p.disc, p.ass, p.tipo, p.fonte, p.capa, p.mnem, JSON.stringify(p.slides)].join(' ')));
+const busca = () => { const ws = nrm(SQ).split(/\s+/).filter(w => w.length > 0).map(w => w.length <= 3 ? new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])') : w);
+  const has = (s, w) => typeof w === 'string' ? s.includes(w) : w.test(s);
+  const sc = p => { const tx = ptxt(p), tt = nrm(p.tema + ' ' + (p.capa || '')); return ws.every(w => has(tx, w)) ? 1 + ws.filter(w => has(tt, w)).length : 0; };
+  return ALL.map(feedReady).map(p => [p, sc(p)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 60); };
+const pool = () => { if (SQ) return busca(); const l = pool0(); return selAct() && filter === 'new' ? l.sort(byNew) : l; };
 const pool0 = () => selAct() && filter !== 'agenda' ? selPool() : filter === 'agenda' ? ALL.filter(p => away(p.id)).sort((a, b) => S(a.id).due.localeCompare(S(b.id).due)) : ALL.map(feedReady).filter(p => !p.g && (!p.cad || filter === 'lei' || (p.quiz && p.quiz.length)) && !away(p.id) && !(p.lib > today && (filter === 'all' || filter === 'new')) && (filter === 'all' ? true : filter === 'saved' ? saved.has(p.id) : filter === 'new' ? p.kind !== 'lembrete' : filter === 'conceito' ? !!p.conc : KINDF.includes(filter) ? (filter === 'decore' ? (p.kind === 'decore' || !!p.deco) : filter === 'card' ? (p.kind === 'card' && !p.cad && !p.deco && !p.conc && !p.me) : filter === 'erro' ? (p.kind === 'erro' || !!p.me) : filter === 'lei' ? (p.kind === 'lei' || (!!p.cad && !!(p.quiz && p.quiz.length))) : p.kind === filter) : p.tag === filter)).sort((a, b) => filter === 'new' ? byNew(a, b) : 0);
 const KINDF = ['erro', 'lei', 'decore', 'card'];
 /* Seleção do Caderno (pedido de Amanda em 30/12/2026): ela marca disciplinas, assuntos ou cards e o feed mostra só os marcados. */
@@ -364,8 +377,8 @@ const feed = document.getElementById('feed');
 function appendRound() {
   const list = pool();
   if (!list.length) { if (!round) feed.innerHTML = `<div class="empty">${filter === 'saved' ? 'Nada salvo ainda. Toque no marcador de um post para guardar aqui.' : filter === 'conceito' ? 'Ainda não há conceitos. Conforme você estudar, é só mandar os conceitos que eles aparecem aqui.' : filter === 'agenda' ? 'Nenhuma revisão agendada. Toque no coração de um post que você já sabe: ele sai do feed e volta em 1, 4, 7 e 15 dias.' : 'Tudo revisado por aqui! Os posts que você curtiu voltam nos dias agendados.'}</div>`; return false; }
-  if ((filter === 'agenda' || filter === 'new') && round > 0) return false;
-  const ord = filter === 'agenda' || filter === 'new' ? list : orderRound(list);
+  if ((SQ || filter === 'agenda' || filter === 'new') && round > 0) return false;
+  const ord = SQ || filter === 'agenda' || filter === 'new' ? list : orderRound(list);
   let lastDay = '';
   const dayHead = p => { const dd = p.incl || p.data; if (filter !== 'new' || dd === lastDay) return ''; lastDay = dd; const n = diff(dd); return `<h3 class="day">${n <= 0 ? 'Incluídos hoje' : n === 1 ? 'Incluídos ontem' : 'Incluídos em ' + br(dd)}</h3>`; };
   const html = ord.map(p => dayHead(p) + post(p, `${p.id}-${round}`)).join('') +
@@ -382,7 +395,7 @@ function selBar() {
 document.getElementById('selbar').addEventListener('click', e => { if (e.target.closest('[data-selall]')) { selOn = false; selSave(); selBar(); reset(); } });
 function ordBar() { const o = document.getElementById('ordbar'); o.hidden = filter === 'new' || filter === 'agenda'; o.querySelectorAll('[data-ord]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ord === ordem)); }
 document.getElementById('ordbar').addEventListener('click', e => { const b = e.target.closest('[data-ord]'); if (!b || b.dataset.ord === ordem) return; ordem = b.dataset.ord; try { localStorage.setItem(ORDK, ordem); } catch (e) {} reset(); });
-function reset() { selBar(); ordBar(); feed.innerHTML = ''; round = 0; lastId = ''; appendRound(); window.scrollTo({top: 0}); }
+function reset() { const br_ = document.getElementById('bres'); br_.hidden = !SQ; if (SQ) br_.textContent = `${pool().length} card(s) para “${SQ}”, incluindo os guardados no Caderno.`; selBar(); ordBar(); feed.innerHTML = ''; round = 0; lastId = ''; appendRound(); window.scrollTo({top: 0}); }
 
 const stories = [{k: 'all', n: 'Tudo', l: 'Tudo', c: 'var(--ink)', on: 'var(--bg)'}, {k: 'new', n: 'Novos', l: 'Novos', c: 'var(--soft)', on: 'var(--softink)'},
   {k: 'erro', n: 'Meus erros', l: '✕', c: CATS.etica.cor, on: CATS.etica.on}, {k: 'card', n: 'Revisão', l: 'Rev', c: CATS.rev.cor, on: CATS.rev.on},
@@ -470,6 +483,11 @@ addEventListener('hashchange', showTab);
 showTab();
 
 reset();
+{ const bb = document.getElementById('buscabar'), bq = document.getElementById('bq'), tb = document.getElementById('tBusca'); let tm;
+  const fechar = () => { bb.hidden = true; tb.setAttribute('aria-pressed', 'false'); if (SQ) { SQ = ''; bq.value = ''; reset(); } };
+  tb.addEventListener('click', () => { if (!bb.hidden) return fechar(); if (location.hash === '#caderno') location.hash = ''; bb.hidden = false; tb.setAttribute('aria-pressed', 'true'); bq.focus(); });
+  document.getElementById('bx').addEventListener('click', fechar);
+  bq.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { SQ = bq.value.trim(); reset(); }, 350); }); }
 const sentObs = new IntersectionObserver(es => { if (es[0].isIntersecting && location.hash !== '#caderno' && pool().length) appendRound(); }, {rootMargin: '1400px 0px'});
 sentObs.observe(document.getElementById('sent'));
 
